@@ -44,7 +44,15 @@ def clean(df: pd.DataFrame):
     Cleaning process consists of:   dropping rows with any missing values
                                     
     '''
-    df = df.dropna()
+    print(f"Data before cleaning: {len(df)} rows, {len(df.columns)} columns")
+    
+    df = df.dropna(subset=["id", "name", "artists", "popularity"]).copy()
+
+    df["id"] = df["id"].astype(str).str.strip()
+    df["name"] = df["name"].astype(str).str.strip()
+    df = df[(df["id"] != "") & (df["name"] != "")]    
+    
+    print(f"Data after cleaning: {len(df)} rows, {len(df.columns)} columns")
     return df
 
 if __name__=="__main__":
@@ -56,5 +64,5 @@ if __name__=="__main__":
     state='UNCLEAN'
     stats(df,state)
     df = clean(df)
-    state='CLEAN'
-    stats(df,state)
+    # state='CLEAN'
+    # stats(df,state)
