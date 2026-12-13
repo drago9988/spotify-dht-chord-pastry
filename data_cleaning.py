@@ -1,8 +1,15 @@
+'''
+Data Cleaning file takes input file, studies the data, and performs cleaning operations.
+Then saves the cleaned data in a different csv file.
+'''
+
+
 import pandas as pd
+import ast
 
 def stats(df: pd.DataFrame, state: str):
     '''
-    
+    Prints statistics for the given DataFrame.
     '''
     print(f"======Stats for {state} dataset======")
     print(f"Number of songs: {len(df)}")
@@ -41,28 +48,75 @@ def stats(df: pd.DataFrame, state: str):
 
 def clean(df: pd.DataFrame):
     '''
-    Cleaning process consists of:   dropping rows with any missing values
-                                    
+    Cleaning process consists of:   drop not needed columns
+                                    dropping rows with any missing values
+                                    cleaning string columns
+                                    dropping duplicate IDs
     '''
     print(f"Data before cleaning: {len(df)} rows, {len(df.columns)} columns")
-    
-    df = df.dropna(subset=["id", "name", "artists", "popularity"]).copy()
+   
+    # Keep only needed columns 
+    target_cols = [
+        "id", "name", "artists", "release_date", "year", "popularity",
+        "duration_ms", "acousticness", "danceability", "energy",
+        "instrumentalness", "liveness", "loudness", "speechiness",
+        "tempo", "valence", "explicit", "key", "mode"
+    ]
+    before_cols = list(df.columns)
+    df = df[[c for c in target_cols if c in df.columns]].copy()
 
+    dropped_cols = [c for c in before_cols if c not in df.columns]
+    print(f"Columns dropped: {len(dropped_cols)} -> {dropped_cols}")
+    
+    # Drop rows with any missing values
+    before = len(df)
+    df = df.dropna(subset=["id", "name", "artists", "popularity"]).copy()
+    print(f"Rows dropped due to missing values: {before - len(df)}")
+
+    # Clean string columns
+    before = len(df)
     df["id"] = df["id"].astype(str).str.strip()
     df["name"] = df["name"].astype(str).str.strip()
-    df = df[(df["id"] != "") & (df["name"] != "")]    
-    
+    df = df[(df["id"] != "") & (df["name"] != "")] 
+    print(f"Rows dropped due to empty strings: {before - len(df)}")
+
+    # Drop duplicate IDs
+    before = len(df)
+    df = df.drop_duplicates(subset=["id"], keep="first")   
+    print(f"Rows dropped due to duplicates: {before - len(df)}")
+
+    df["artists"] = df["artists"].apply(parse_artists)
+    df["popularity"] = pd.to_numeric(df["popularity"], errors="coerce").fillna(0).astype(int)
     print(f"Data after cleaning: {len(df)} rows, {len(df.columns)} columns")
     return df
 
+
+def parse_artists(val):
+    '''
+    Parse the artists column, which contains string representations of lists.
+    Turns "['Santana', 'Rob Thomas']" into "Santana, Rob Thomas"
+    '''
+    try:
+        parsed = ast.literal_eval(str(val))
+        if isinstance(parsed, list):
+            return ", ".join(str(a).strip() for a in parsed)
+    except (ValueError, SyntaxError):
+            pass
+    return str(val).strip()
+
 if __name__=="__main__":
     '''
-    Filename contains aprox. 600k songs. Stats is called before and after cleaning.
+    .csv contains aprox. 600k songs. Stats is called before and after cleaning to see the changes.
     '''
     filename = 'tracks.csv'
+    filename_save = 'tracks_cleaned.csv'
     df = pd.read_csv(filename)
-    state='UNCLEAN'
-    stats(df,state)
-    df = clean(df)
-    # state='CLEAN'
+    # state='UNCLEAN'
     # stats(df,state)
+    df = clean(df)
+    state='CLEAN'
+    stats(df,state)
+    
+    # Save to csv
+    df.to_csv(filename_save, index=False)
+    print(f"Cleaned data saved to {filename_save}")
